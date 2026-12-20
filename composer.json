@@ -1,0 +1,23 @@
+{
+    "name": "stapleport/shopware-collect",
+    "description": "Accept USDT on BNB Smart Chain with Stapleport Collect",
+    "version": "1.0.0",
+    "type": "shopware-platform-plugin",
+    "license": "MIT",
+    "authors": [{"name": "Stapleport", "homepage": "https://stapleport.com"}],
+    "require": {
+        "shopware/core": ">=6.7.17.1 <6.8",
+        "shopware/storefront": ">=6.7.17.1 <6.8",
+        "ext-bcmath": "*",
+        "ext-curl": "*"
+    },
+    "autoload": {"psr-4": {"Stapleport\\Shopware\\": "src/"}},
+    "extra": {
+        "shopware-plugin-class": "Stapleport\\Shopware\\StapleportCollect",
+        "label": {"en-GB": "Stapleport Collect", "de-DE": "Stapleport Collect"},
+        "description": {
+            "en-GB": "USDT checkout on BNB Smart Chain via a merchant-operated gateway.",
+            "de-DE": "USDT-Zahlung auf der BNB Smart Chain über ein eigenes Händler-Gateway."
+        }
+    }
+}

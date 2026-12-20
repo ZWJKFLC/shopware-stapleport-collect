@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<container xmlns="http://symfony.com/schema/dic/services">
+    <services>
+        <service id="Stapleport\Shopware\Payments">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler"/>
+        </service>
+        <service id="Stapleport\Shopware\Handler">
+            <argument type="service" id="Stapleport\Shopware\Payments"/>
+            <tag name="shopware.payment.method"/>
+        </service>
+        <service id="Stapleport\Shopware\Controller" public="true">
+            <argument type="service" id="Stapleport\Shopware\Payments"/>
+            <tag name="controller.service_arguments"/>
+        </service>
+    </services>
+</container>

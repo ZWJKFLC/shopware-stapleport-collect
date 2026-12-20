@@ -1,0 +1,47 @@
+# Stapleport Collect für Shopware 6
+
+[English](README.md) · [Testzahlung](https://zwjkflc.github.io/collect-checkout/) · [Gateway einrichten](https://github.com/ZWJKFLC/collect-checkout/tree/main/checkout)
+
+Dieses unabhängige MIT-Plugin leitet Käufer zur Zahlungsseite des Händlers weiter. Es unterstützt USDT auf der BNB Smart Chain (56). Voraussetzungen sind ein selbst gehostetes Shopware ab 6.7.17.1 innerhalb der Reihe 6.7, Storefront, PHP cURL und BCMath. Shopware ist nicht der Anbieter. Private Wallet-Schlüssel gehören weder in den Shop noch ins Gateway.
+
+## Installation im Testshop
+
+1. Verwenden Sie einen getrennten Shop mit eigener Datenbank, eigenem Gateway, eigener Empfangsadresse und eigenen Zugangsdaten. Deaktivieren Sie E-Mails, Versand und externe Abläufe. Auch Testbestellungen können Bestand reservieren. Installieren Sie [Collect EPay 0.1.0](https://collect.stapleport.com/downloads/stapleport-collect-epay-0.1.0.zip) nach der beiliegenden Anleitung. Für EUR ist der oben verlinkte interaktive Checkout mit /fx/eur erforderlich.
+2. Laden Sie das ZIP unter Erweiterungen → Meine Erweiterungen hoch oder entpacken Sie es in `custom/plugins/`. Die Datei composer.json muss direkt unter `custom/plugins/StapleportCollect/` liegen. Führen Sie im Shop-Verzeichnis folgende Befehle aus.
+
+```sh
+php bin/console plugin:refresh
+php bin/console plugin:install --activate StapleportCollect
+php bin/console cache:clear
+php bin/console debug:router | grep stapleport
+```
+
+3. Setzen Sie die Umgebungsvariablen für PHP. Verwenden Sie HTTPS-Domains ohne Pfad, Port oder abschließenden Schrägstrich. Hinterlegen Sie einen zufälligen Schlüssel mit 32 bis 128 druckbaren ASCII-Zeichen ohne Leerzeichen in der Geheimnisverwaltung. Ein leerer Schlüssel sperrt den Checkout. Starten Sie PHP und Worker neu.
+
+```dotenv
+STAPLEPORT_STORE=https://shop.example.org
+STAPLEPORT_ORIGIN=https://pay.example.org
+STAPLEPORT_PID=1234
+STAPLEPORT_NETWORK=sp-testnet
+STAPLEPORT_KEY=
+```
+
+4. Übernehmen Sie die passenden Werte für EPAY_ORIGIN, EPAY_PID, EPAY_NETWORK und EPAY_KEY im Gateway. Legen Sie dort die folgenden URLs mit Ihrer Shop-Domain fest. Beide Pfade müssen ohne Anmeldung, Umleitung oder Cache über HTTPS und IPv4 erreichbar sein. Schützen Sie Schlüssel und Zahlungslinks. Protokollieren Sie keine Abfrageparameter oder Anfrageinhalte.
+
+```dotenv
+EPAY_NOTIFY_URL=https://shop.example.org/stapleport/notify
+EPAY_RETURN_URL=https://shop.example.org/stapleport/return
+```
+
+5. Beschränken Sie die Zahlungsart unter Einstellungen → Zahlungsarten auf USD und EUR. Kennzeichnen Sie das Netzwerk und ordnen Sie die Zahlungsart nur dem vorgesehenen Verkaufskanal zu. Pro Installation wird eine Shop-Domain mit einem Gateway unterstützt.
+6. Bezahlen Sie im Stapleport-Testnetz (78756) mit USDSP. EPay meldet test_paid und Status 0. Die Bestellung bleibt unbezahlt und muss manuell storniert werden. Verwenden Sie für echte Zahlungen getrennte Systeme mit bsc auf beiden Seiten. Prüfen Sie HTTPS, Abhängigkeiten und Abläufe vor dem Start. Versenden Sie erst nach bestätigter Zahlung.
+
+## Grenzen und Risiken
+
+Nur positive Beträge mit höchstens zwei Nachkommastellen sind zulässig. Ein USD entspricht einem USDT. Für EUR speichert das Plugin den ersten Kurs und rundet auf den nächsten Cent auf. Der Kurs darf höchstens vier Kalendertage alt sein (UTC). Das Kursrisiko trägt der Händler.
+
+Das Gateway erhält IP-Adresse, Transaktionsnummer, Betrag, Händlernummer und Rückrufadressen. Blockchain-Transaktionen sind öffentlich. Prüfen Sie Netzwerk, Token, Zieladresse, Betrag und Ablaufzeit. Coinbase Wallet hat für Stapleport bereits eine Warnung angezeigt. Brechen Sie bei Warnungen ab und prüfen Sie die Ursache. Gebühren für BNB und die Weiterleitung an die Händleradresse fallen separat an.
+
+Nur ein signierter Rückruf mit erfolgreicher unabhängiger Abfrage kann die einzelne offene oder laufende Transaktion einer offenen Bestellung auf bezahlt setzen. Die Rückkehr im Browser löst keine Zahlung aus. Prüfen Sie verspätete, abgelaufene, geänderte und stornierte Vorgänge manuell. Es gibt keine automatischen Erstattungen, Abonnements, Teilzahlungen, Stornierungen oder Bestandsfreigaben. Bei der Deinstallation bleiben die Zahlungsdaten zum Abgleich erhalten.
+
+Getestet mit Shopware 6.7.17.1, PHP 8.5.13 und MariaDB 10.11.14 mit simuliertem Gateway sowie separat mit 1 USDSP im Testnetz. Die [Prüfanleitung](README.md#verification) beschreibt die Tests. Ein vollständiger Browserkauf, öffentliche HTTPS-Zustellung, Echtzahlungen und parallele Worker wurden nicht getestet.
