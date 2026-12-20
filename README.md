@@ -48,3 +48,5 @@ EPAY_RETURN_URL=https://shop.example.org/stapleport/return
 Run `php tests/protocol.php` from source. For integration tests only, use a disposable Shopware installation at https://shop.example.org with the plugin active and outbound flows disabled. From its root run `COLLECT_DISPOSABLE_STORE=1 php custom/plugins/StapleportCollect/tests/shopware.php`. The test uses a temporary order fixture in a rolled-back database transaction and a simulated gateway.
 
 Tested on Shopware 6.7.17.1, PHP 8.5.13 and MariaDB 10.11.14. Covered installation, route handling, gateway checks, retries, cancellation, currency and total changes, the Shopware paid transition and duplicate callbacks. A separate gateway client test sent 1 USDSP on chain 78756 in transaction `0x1c697d83957bff50e1ec809682439805909c071a4356f7b40cb6a6e2e7ac7b14`. EPay reported test_paid, status 0 and zero notification attempts. Public merchant HTTPS, full browser checkout, live funds and concurrent workers remain untested.
+
+Need help with setup or a test payment? Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, checkout links and customer details private.

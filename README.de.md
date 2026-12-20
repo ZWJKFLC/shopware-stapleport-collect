@@ -45,3 +45,5 @@ Das Gateway erhält IP-Adresse, Transaktionsnummer, Betrag, Händlernummer und R
 Nur ein signierter Rückruf mit erfolgreicher unabhängiger Abfrage kann die einzelne offene oder laufende Transaktion einer offenen Bestellung auf bezahlt setzen. Die Rückkehr im Browser löst keine Zahlung aus. Prüfen Sie verspätete, abgelaufene, geänderte und stornierte Vorgänge manuell. Es gibt keine automatischen Erstattungen, Abonnements, Teilzahlungen, Stornierungen oder Bestandsfreigaben. Bei der Deinstallation bleiben die Zahlungsdaten zum Abgleich erhalten.
 
 Getestet mit Shopware 6.7.17.1, PHP 8.5.13 und MariaDB 10.11.14 mit simuliertem Gateway sowie separat mit 1 USDSP im Testnetz. Die [Prüfanleitung](README.md#verification) beschreibt die Tests. Ein vollständiger Browserkauf, öffentliche HTTPS-Zustellung, Echtzahlungen und parallele Worker wurden nicht getestet.
+
+Fragen zur Einrichtung oder Testzahlung? Nutze `/ask` im [Discord-Support für Collect](https://discord.gg/R2mCNM9GgT). Teile keine Schlüssel, Zahlungslinks oder Kundendaten.
