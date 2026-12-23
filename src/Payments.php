@@ -17,28 +17,58 @@ final readonly class Payments
     {
         $order = $this->order($gateway, $id, checkout: true);
         $row = $this->row($id);
+        $today = new \DateTimeImmutable('today', new \DateTimeZone('UTC'));
         if (!$row) {
             $quote = $order['currency'] === 'USD'
                 ? ['amount' => $order['total'], 'rate' => '1', 'rate_date' => null]
-                : Quote::convert($order['total'], Endpoint::request($gateway->origin.'/fx/eur'), new \DateTimeImmutable('today', new \DateTimeZone('UTC')));
+                : $gateway->quote($order['total'], $today);
             $this->db->insert('stapleport_collect', $order + [
                 'money' => $quote['amount'], 'rate' => $quote['rate'], 'rate_date' => $quote['rate_date'],
             ]);
             $row = $this->row($id);
         }
         $this->match($row, $order);
+        $expected = $row['trade'];
+        if ($row['currency'] === 'EUR') {
+            Gateway::check($row['rate_date'] && $row['rate_date'] <= $today->format('Y-m-d')
+                && Quote::usd($row['total'], $row['rate']) === $row['money']);
+            if ($row['rate_date'] < $today->modify('-4 days')->format('Y-m-d')) {
+                $existing = $gateway->lookup($id, $expected, $row['money']);
+                if ($existing === null) {
+                    $row = $this->refreshQuote($gateway, $id, $row, $today);
+                } else {
+                    Gateway::check($existing['status'] === 0 && $existing['collect_status'] === 'pending');
+                    $expected = $existing['trade_no'];
+                }
+            }
+        }
         $result = $gateway->create($id, $row['money'], $ip);
         $trade = $result['trade_no'];
+        Gateway::check($expected === null || $trade === $expected);
         $status = $gateway->query($id, $trade, $row['money']);
         Gateway::check($status['status'] === 0 && $status['collect_status'] === 'pending');
-        $this->db->transactional(function () use ($gateway, $id, $trade): void {
+        $this->db->transactional(function () use ($gateway, $id, $trade, $row): void {
             $current = $this->row($id, true);
             $this->match($current, $this->order($gateway, $id, true, true));
+            Gateway::check($current['money'] === $row['money'] && $current['rate'] === $row['rate'] && $current['rate_date'] === $row['rate_date']);
             Gateway::check($current['trade'] === null || $current['trade'] === $trade);
             $this->db->update('stapleport_collect', ['trade' => $trade], ['reference' => $id]);
         });
 
         return $result['payurl'];
+    }
+
+    private function refreshQuote(Gateway $gateway, string $id, array $row, \DateTimeImmutable $today): array
+    {
+        $quote = $gateway->quote($row['total'], $today);
+        return $this->db->transactional(function () use ($gateway, $id, $row, $quote): array {
+            Gateway::check($row['trade'] === null && $this->row($id, true) === $row);
+            $this->match($row, $this->order($gateway, $id, true, true));
+            $this->db->update('stapleport_collect', [
+                'money' => $quote['amount'], 'rate' => $quote['rate'], 'rate_date' => $quote['rate_date'],
+            ], ['reference' => $id]);
+            return $this->row($id, true);
+        });
     }
 
     public function payable(Gateway $gateway, string $body): bool
@@ -84,6 +114,23 @@ final readonly class Payments
     private function scope(Gateway $gateway): string
     {
         return hash('sha256', implode('|', [$gateway->network, $gateway->origin, $gateway->pid]));
+    }
+
+    public function originalNetwork(string $transactionId): ?string
+    {
+        $row = $this->row($transactionId);
+        if ($row) {
+            foreach ([false, true] as $previous) {
+                try {
+                    $gateway = Endpoint::gateway($previous);
+                    if ($this->scope($gateway) === $row['scope']) {
+                        return $gateway->network;
+                    }
+                } catch (\UnexpectedValueException) {
+                }
+            }
+        }
+        return null;
     }
 
     private function row(string $id, bool $lock = false): array|false

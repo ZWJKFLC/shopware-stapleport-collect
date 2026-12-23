@@ -1,0 +1,9 @@
+{% sw_extends '@Storefront/storefront/component/payment/payment-method.html.twig' %}
+
+{% block component_payment_method_name %}
+    {{ parent() }}
+    {% set notice = stapleport_network_notice(payment.id, app.request.locale|default('en-GB')) %}
+    {% if notice %}
+        <strong class="d-block stapleport-network-notice">{{ notice }}</strong>
+    {% endif %}
+{% endblock %}

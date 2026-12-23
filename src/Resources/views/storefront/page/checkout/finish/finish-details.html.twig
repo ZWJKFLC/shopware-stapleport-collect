@@ -1,0 +1,10 @@
+{% sw_extends '@Storefront/storefront/page/checkout/finish/finish-details.html.twig' %}
+
+{% block page_checkout_finish_order_payment_method %}
+    {{ parent() }}
+    {% set transaction = feature('v6.8.0.0') ? page.order.primaryOrderTransaction : page.order.transactions.last %}
+    {% set notice = stapleport_network_notice(transaction.paymentMethodId ?? transaction.paymentMethod.id ?? null, app.request.locale|default('en-GB'), transaction.id|default('')) %}
+    {% if notice %}
+        <strong class="d-block stapleport-network-notice">{{ notice }}</strong>
+    {% endif %}
+{% endblock %}

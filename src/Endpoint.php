@@ -49,8 +49,13 @@ final class Endpoint
             curl_setopt($request, CURLOPT_POSTFIELDS, http_build_query($fields));
         }
         $body = curl_exec($request);
-        Gateway::check(curl_getinfo($request, CURLINFO_HTTP_CODE) === 200 && is_string($body));
-
-        return json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+        $status = curl_getinfo($request, CURLINFO_HTTP_CODE);
+        Gateway::check(is_string($body) && ($status === 200 || ($status === 400 && ($fields['act'] ?? null) === 'order' && !isset($fields['trade_no']))));
+        $result = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+        Gateway::check(is_array($result) && !array_key_exists('_http', $result));
+        if ($status === 400) {
+            $result['_http'] = $status;
+        }
+        return $result;
     }
 }

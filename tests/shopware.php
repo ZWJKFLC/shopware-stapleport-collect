@@ -93,6 +93,35 @@ try {
     $_SERVER['STAPLEPORT_ORIGIN'] = 'https://pay.example.org';
     $_SERVER['STAPLEPORT_STORE'] = $store;
     $_SERVER['STAPLEPORT_NETWORK'] = 'bsc';
+    $twig = $container->get('twig');
+    $render = static function (string $id, string $locale) use ($twig): string {
+        return $twig->createTemplate("{% sw_include '@Storefront/storefront/component/payment/payment-method.html.twig' %}")->render([
+            'app' => ['request' => ['locale' => $locale]],
+            'payment' => ['id' => $id, 'media' => null, 'translated' => ['name' => 'Renamed option', 'description' => '']],
+            'selectedPaymentMethodId' => $id,
+        ]);
+    };
+    $finish = static function (string $method, string $reference, ?string $previousMethod = null) use ($twig): string {
+        $current = ['id' => $reference, 'paymentMethodId' => $method, 'paymentMethod' => ['translated' => ['name' => 'Renamed option']]];
+        $previous = ['paymentMethodId' => $previousMethod ?? $method] + $current;
+        return $twig->load('@StapleportCollect/storefront/page/checkout/finish/finish-details.html.twig')
+            ->renderBlock('page_checkout_finish_order_payment_method', [
+                'app' => ['request' => ['locale' => 'de-DE']],
+                'page' => ['order' => ['primaryOrderTransaction' => $current, 'transactions' => ['first' => $previous, 'last' => $current]]],
+            ]);
+    };
+    $collect = StapleportCollect::method();
+    $renamed = $render($collect, 'en-GB');
+    Gateway::check(str_contains($renamed, 'Renamed option') && str_contains($renamed, 'USDT on BNB Smart Chain (56)'));
+    Gateway::check(!str_contains($render(bin2hex(random_bytes(16)), 'en-GB'), 'stapleport-network-notice'));
+    $_SERVER['STAPLEPORT_NETWORK'] = 'sp-testnet';
+    foreach (['de-DE' => 'NUR TEST', 'en-GB' => 'TEST ONLY', 'fr-FR' => 'TEST ONLY'] as $locale => $label) {
+        $notice = $render($collect, $locale);
+        Gateway::check(str_contains($notice, $label) && str_contains($notice, '78756') && str_contains($notice, 'USDSP'));
+    }
+    $_SERVER['STAPLEPORT_NETWORK'] = 'invalid';
+    Gateway::check(str_contains($render($collect, 'en-GB'), 'Do not send funds'));
+    $_SERVER['STAPLEPORT_NETWORK'] = 'bsc';
     $signed = static fn ($fields) => $fields.'&sign_type=MD5&sign='.md5($fields.$key);
     $check = "money=12.50&out_trade_no=$id&pid=1234&trade_no=$trade&trade_status=CHECKOUT&type=usdt";
     $form = $signed($check);
@@ -140,6 +169,62 @@ try {
     rejects($notify);
     $change(['price' => $price(12.5)]);
     Gateway::check($verify());
+    $db->beginTransaction();
+    try {
+        $change(['currency_id' => $currency('EUR')]);
+        $db->update('stapleport_collect', [
+            'trade' => null, 'currency' => 'EUR', 'rate' => '1', 'rate_date' => gmdate('Y-m-d', time() - 8 * 86400),
+        ], ['reference' => $id]);
+        $requests = [];
+        $fxCalls = 0;
+        $missing = ['_http' => 400, 'code' => -1, 'msg' => 'Order not found', 'pid' => 1234,
+            'out_trade_no' => $id, 'collect_status' => 'not_found'];
+        $reply = null;
+        $money = '12.50';
+        $lookup = static function (string $url, array $fields) use ($post, &$requests, &$reply, &$money): array {
+            $requests[] = [$url, $fields];
+            if ($reply !== null && str_ends_with($url, '/api.php') && !isset($fields['trade_no'])) {
+                return $reply;
+            }
+            return ['money' => $money] + $post($url, $fields);
+        };
+        $fx = static function (string $url) use (&$fxCalls): array {
+            Gateway::check($url === 'https://pay.example.org/fx/eur');
+            ++$fxCalls;
+            return ['currency' => 'EUR', 'date' => gmdate('Y-m-d'), 'usd' => '1.12'];
+        };
+        $restore = new Gateway('bsc', '1234', $key, 'https://pay.example.org', $store.'/stapleport/notify', $store.'/stapleport/return', $lookup, $fx);
+        $resume = static fn () => $payments->start($restore, $id, '127.0.0.1');
+        foreach ([
+            ['code' => -1, 'msg' => 'Order not found'], ['collect_status' => 'creating'] + $missing,
+            ['_http' => 200] + $missing, ['pid' => 123] + $missing,
+            ['out_trade_no' => 'wrong'] + $missing, ['trade_no' => $trade] + $missing,
+        ] as $reply) {
+            $requests = [];
+            rejects($resume);
+            Gateway::check($fxCalls === 0 && count($requests) === 1 && str_ends_with($requests[0][0], '/api.php')
+                && $requests[0][1]['out_trade_no'] === $id && !isset($requests[0][1]['trade_no']));
+        }
+        $reply = null;
+        rejects($resume);
+        $paid = false;
+        $db->beginTransaction();
+        try {
+            Gateway::check($resume() === 'https://pay.example.org/pay/'.$trade && $verify() && $fxCalls === 0);
+            Gateway::check($db->fetchOne('SELECT trade FROM stapleport_collect WHERE reference = ?', [$id]) === $trade);
+        } finally {
+            $db->rollBack();
+        }
+        $reply = $missing;
+        $money = '14.00';
+        $requests = [];
+        Gateway::check($resume() === 'https://pay.example.org/pay/'.$trade && $fxCalls === 1 && count($requests) === 3);
+        Gateway::check($requests[1][1]['money'] === $money && $requests[2][1]['trade_no'] === $trade && !$verify());
+        Gateway::check($payments->payable($gateway, $signed(str_replace('12.50', $money, $check))));
+    } finally {
+        $paid = true;
+        $db->rollBack();
+    }
     foreach (['KEY', 'PID', 'ORIGIN', 'NETWORK'] as $suffix) {
         $_SERVER['STAPLEPORT_PREVIOUS_'.$suffix] = $_SERVER['STAPLEPORT_'.$suffix];
     }
@@ -147,6 +232,9 @@ try {
     $_SERVER['STAPLEPORT_PID'] = '9876';
     $_SERVER['STAPLEPORT_ORIGIN'] = 'https://new.example.org';
     $_SERVER['STAPLEPORT_NETWORK'] = 'sp-testnet';
+    Gateway::check(str_contains($finish($collect, $id), 'Echte Zahlung'));
+    Gateway::check(str_contains($finish($collect, bin2hex(random_bytes(16))), 'Netzwerk nicht bestätigt'));
+    Gateway::check(!str_contains($finish(bin2hex($other), $id, $collect), 'stapleport-network-notice'));
     Gateway::check($preflight($form) === 'payable');
     $notify();
     $notify();
@@ -156,9 +244,10 @@ try {
     Gateway::check($preflight($form) === 'blocked');
     Gateway::check($kernel->handle(Request::create($store.'/stapleport/notify?'.$query))->getContent() === 'success');
     unset($_SERVER['STAPLEPORT_PREVIOUS_KEY']);
+    Gateway::check(str_contains($finish($collect, $id), 'Netzwerk nicht bestätigt'));
     Gateway::check($preflight($form) === 'unavailable');
     Gateway::check($kernel->handle(Request::create($store.'/stapleport/notify?'.$query))->getContent() === 'fail');
-    echo "PASS Shopware redirect, retry, preflight, method change, deactivation, cancellation, currency, total, paid transition, rotation and replay\n";
+    echo "PASS Shopware redirect, retry, preflight, renamed methods, languages, rotation, stale EUR, deactivation, cancellation, currency, total, paid transition and replay\n";
 } finally {
     $db->rollBack();
 }

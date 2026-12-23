@@ -19,6 +19,7 @@ final readonly class Gateway
         private string $notify,
         private string $back,
         private Closure $post,
+        private ?Closure $fx = null,
     ) {
         self::check(in_array($network, ['sp-testnet', 'bsc'], true));
         self::check((bool) preg_match('/^[1-9][0-9]{0,11}$/D', $pid));
@@ -94,13 +95,33 @@ final readonly class Gateway
 
     public function query(string $reference, string $trade, string $amount): array
     {
-        $result = $this->request('/api.php', [
-            'act' => 'order',
-            'out_trade_no' => $reference,
-            'trade_no' => $trade,
-        ]);
+        $result = $this->lookup($reference, $trade, $amount);
+        self::check($result !== null);
+        return $result;
+    }
+
+    public function quote(string $amount, \DateTimeImmutable $today): array
+    {
+        $fx = $this->fx ?? Endpoint::request(...);
+        return Quote::convert($amount, $fx($this->origin.'/fx/eur'), $today);
+    }
+
+    public function lookup(string $reference, ?string $trade, string $amount): ?array
+    {
+        $fields = ['act' => 'order', 'out_trade_no' => $reference];
+        if ($trade !== null) {
+            $fields['trade_no'] = $trade;
+        }
+        $result = $this->request('/api.php', $fields);
+        if (($result['_http'] ?? 200) === 400) {
+            self::check($trade === null && count($result) === 6 && ($result['code'] ?? null) === -1
+                && ($result['msg'] ?? null) === 'Order not found' && ($result['collect_status'] ?? null) === 'not_found'
+                && ($result['out_trade_no'] ?? null) === $reference && ($result['pid'] ?? null) === (int) $this->pid);
+            return null;
+        }
         self::check(($result['out_trade_no'] ?? null) === $reference
-            && ($result['trade_no'] ?? null) === $trade
+            && self::validId($result['trade_no'] ?? null)
+            && ($trade === null || $result['trade_no'] === $trade)
             && ($result['pid'] ?? null) === (int) $this->pid
             && ($result['name'] ?? null) === 'Shopware order'
             && ($result['network'] ?? null) === $this->network
@@ -131,7 +152,7 @@ final readonly class Gateway
         $fields['sign_type'] = 'MD5';
         $fields['sign'] = $this->signature($fields);
         $result = ($this->post)($this->origin.$path, $fields);
-        self::check(($result['code'] ?? null) === 1);
+        self::check(($result['code'] ?? null) === 1 || ($path === '/api.php' && ($result['_http'] ?? null) === 400));
 
         return $result;
     }
