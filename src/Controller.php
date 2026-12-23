@@ -17,11 +17,26 @@ final class Controller
     public function notify(Request $request): Response
     {
         try {
-            $this->payments->notify(Endpoint::gateway(), (string) $request->server->get('QUERY_STRING'));
+            Gateway::check($request->isSecure());
+            $query = (string) $request->server->get('QUERY_STRING');
+            $this->payments->notify(Endpoint::incoming($query, false), $query);
 
             return $this->reply('success');
         } catch (\Throwable) {
             return $this->reply('fail', 400);
+        }
+    }
+
+    #[Route(path: '/stapleport/checkout', name: 'frontend.stapleport.checkout', methods: ['POST'])]
+    public function checkout(Request $request): Response
+    {
+        try {
+            Gateway::check($request->isSecure() && $request->headers->get('X-Collect-Checkout') === '1');
+            $body = $request->getContent();
+            $payable = $this->payments->payable(Endpoint::incoming($body, true), $body);
+            return $this->reply($payable ? 'payable' : 'blocked');
+        } catch (\Throwable) {
+            return $this->reply('unavailable', 503);
         }
     }
 

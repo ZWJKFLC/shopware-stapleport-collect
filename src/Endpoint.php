@@ -4,21 +4,35 @@ namespace Stapleport\Shopware;
 
 final class Endpoint
 {
-    public static function gateway(): Gateway
+    public static function gateway(bool $previous = false): Gateway
     {
         $env = static fn (string $key): string => (string) ($_SERVER[$key] ?? $_ENV[$key] ?? getenv($key));
         $store = $env('STAPLEPORT_STORE');
         Gateway::check(!parse_url($store, PHP_URL_PATH));
+        $prefix = $previous ? 'STAPLEPORT_PREVIOUS_' : 'STAPLEPORT_';
 
         return new Gateway(
-            $env('STAPLEPORT_NETWORK'),
-            $env('STAPLEPORT_PID'),
-            $env('STAPLEPORT_KEY'),
-            $env('STAPLEPORT_ORIGIN'),
+            $env($prefix.'NETWORK'),
+            $env($prefix.'PID'),
+            $env($prefix.'KEY'),
+            $env($prefix.'ORIGIN'),
             $store.'/stapleport/notify',
             $store.'/stapleport/return',
             self::request(...),
         );
+    }
+
+    public static function incoming(string $message, bool $checkout): Gateway
+    {
+        foreach ([false, true] as $previous) {
+            try {
+                $gateway = self::gateway($previous);
+                $checkout ? $gateway->checkout($message) : $gateway->notification($message);
+                return $gateway;
+            } catch (\UnexpectedValueException) {
+            }
+        }
+        throw new \UnexpectedValueException('Collect validation failed.');
     }
 
     public static function request(string $url, ?array $fields = null): array

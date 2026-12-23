@@ -15,7 +15,7 @@ final readonly class Payments
 
     public function start(Gateway $gateway, string $id, string $ip): string
     {
-        $order = $this->order($gateway, $id);
+        $order = $this->order($gateway, $id, checkout: true);
         $row = $this->row($id);
         if (!$row) {
             $quote = $order['currency'] === 'USD'
@@ -33,12 +33,29 @@ final readonly class Payments
         Gateway::check($status['status'] === 0 && $status['collect_status'] === 'pending');
         $this->db->transactional(function () use ($gateway, $id, $trade): void {
             $current = $this->row($id, true);
-            $this->match($current, $this->order($gateway, $id, true));
+            $this->match($current, $this->order($gateway, $id, true, true));
             Gateway::check($current['trade'] === null || $current['trade'] === $trade);
             $this->db->update('stapleport_collect', ['trade' => $trade], ['reference' => $id]);
         });
 
         return $result['payurl'];
+    }
+
+    public function payable(Gateway $gateway, string $body): bool
+    {
+        $fields = $gateway->checkout($body);
+        $id = $fields['out_trade_no'];
+        return $this->db->transactional(function () use ($gateway, $fields, $id): bool {
+            $row = $this->row($id, true);
+            Gateway::check($row && $row['trade'] !== null && $row['scope'] === $this->scope($gateway));
+            try {
+                Gateway::check($fields['trade_no'] === $row['trade'] && $fields['money'] === $row['money']);
+                $this->match($row, $this->order($gateway, $id, true, true));
+                return true;
+            } catch (\UnexpectedValueException) {
+                return false;
+            }
+        });
     }
 
     public function notify(Gateway $gateway, string $query): void
@@ -85,7 +102,7 @@ final readonly class Payments
         }
     }
 
-    private function order(Gateway $gateway, string $id, bool $lock = false): array
+    private function order(Gateway $gateway, string $id, bool $lock = false, bool $checkout = false): array
     {
         $sql = <<<'SQL'
             SELECT LOWER(HEX(o.id)) AS order_id, o.amount_total, c.iso_code,
@@ -93,6 +110,7 @@ final readonly class Payments
             FROM order_transaction t
             JOIN `order` o ON o.id=t.order_id AND o.version_id=t.version_id
             JOIN currency c ON c.id=o.currency_id
+            JOIN payment_method pm ON pm.id=t.payment_method_id
             JOIN state_machine_state os ON os.id=o.state_id
             JOIN state_machine_state ts ON ts.id=t.state_id
             WHERE t.id=UNHEX(?) AND t.version_id=UNHEX(?) AND t.payment_method_id=UNHEX(?)
@@ -103,6 +121,15 @@ final readonly class Payments
                 WHERE other.order_id=o.id AND other.version_id=o.version_id AND other.id<>t.id
               )
             SQL;
+        if ($checkout) {
+            $sql .= <<<'SQL'
+                 AND pm.active=1 AND EXISTS (
+                    SELECT 1 FROM sales_channel_payment_method sm
+                    JOIN sales_channel sc ON sc.id=sm.sales_channel_id
+                    WHERE sm.sales_channel_id=o.sales_channel_id AND sm.payment_method_id=pm.id AND sc.active=1
+                 )
+                SQL;
+        }
         $order = $this->db->fetchAssociative($sql.($lock ? ' FOR UPDATE' : ''), [$id, Defaults::LIVE_VERSION, StapleportCollect::method()]);
         Gateway::check($order && in_array($order['iso_code'], ['USD', 'EUR'], true));
         $total = Gateway::amount((string) $order['amount_total']);

@@ -6,7 +6,7 @@ Dieses unabhängige MIT-Plugin leitet Käufer zur Zahlungsseite des Händlers we
 
 ## Installation im Testshop
 
-1. Verwenden Sie einen getrennten Shop mit eigener Datenbank, eigenem Gateway, eigener Empfangsadresse und eigenen Zugangsdaten. Deaktivieren Sie E-Mails, Versand und externe Abläufe. Auch Testbestellungen können Bestand reservieren. Installieren Sie [Collect EPay 0.1.0](https://collect.stapleport.com/downloads/stapleport-collect-epay-0.1.0.zip) nach der beiliegenden Anleitung. Für EUR ist der oben verlinkte interaktive Checkout mit /fx/eur erforderlich.
+1. Verwenden Sie einen getrennten Shop mit eigener Datenbank, eigenem Gateway, eigener Empfangsadresse und eigenen Zugangsdaten. Deaktivieren Sie E-Mails, Versand und externe Abläufe. Auch Testbestellungen können Bestand reservieren. Installieren Sie [Collect EPay 0.1.1](https://github.com/ZWJKFLC/collect-downloads/releases/download/2026-12-23/stapleport-collect-epay-0.1.1.zip) nach der beiliegenden Anleitung. Für EUR ist der oben verlinkte interaktive Checkout mit /fx/eur erforderlich.
 2. Laden Sie das ZIP unter Erweiterungen → Meine Erweiterungen hoch oder entpacken Sie es in `custom/plugins/`. Die Datei composer.json muss direkt unter `custom/plugins/StapleportCollect/` liegen. Führen Sie im Shop-Verzeichnis folgende Befehle aus.
 
 ```sh
@@ -26,15 +26,24 @@ STAPLEPORT_NETWORK=sp-testnet
 STAPLEPORT_KEY=
 ```
 
-4. Übernehmen Sie die passenden Werte für EPAY_ORIGIN, EPAY_PID, EPAY_NETWORK und EPAY_KEY im Gateway. Legen Sie dort die folgenden URLs mit Ihrer Shop-Domain fest. Beide Pfade müssen ohne Anmeldung, Umleitung oder Cache über HTTPS und IPv4 erreichbar sein. Schützen Sie Schlüssel und Zahlungslinks. Protokollieren Sie keine Abfrageparameter oder Anfrageinhalte.
+4. Übernehmen Sie die passenden Werte für EPAY_ORIGIN, EPAY_PID, EPAY_NETWORK und EPAY_KEY im Gateway. Legen Sie dort die folgenden URLs mit Ihrer Shop-Domain fest. Alle drei Pfade müssen ohne Anmeldung, Umleitung oder Cache über HTTPS und IPv4 erreichbar sein. Schützen Sie Schlüssel und Zahlungslinks. Protokollieren Sie keine Abfrageparameter oder Anfrageinhalte.
 
 ```dotenv
+EPAY_CHECKOUT_URL=https://shop.example.org/stapleport/checkout
 EPAY_NOTIFY_URL=https://shop.example.org/stapleport/notify
 EPAY_RETURN_URL=https://shop.example.org/stapleport/return
 ```
 
+Erlauben Sie HTTPS-POST an die Checkout-URL ohne Anmeldung oder Cache. Leiten Sie den unveränderten Formularinhalt und `X-Collect-Checkout: 1` weiter. Ein unsignierter POST liefert HTTP 503. Das Gateway prüft vor der Anzeige der Adresse und vor der Zahlungsbestätigung, ob Betrag, Status und Zahlungsart noch stimmen. Bei Abweichungen ist eine manuelle Prüfung nötig. Bei vorübergehenden Fehlern bleibt die Adresse verborgen. Zahlen Sie nie zweimal.
+
 5. Beschränken Sie die Zahlungsart unter Einstellungen → Zahlungsarten auf USD und EUR. Kennzeichnen Sie das Netzwerk und ordnen Sie die Zahlungsart nur dem vorgesehenen Verkaufskanal zu. Pro Installation wird eine Shop-Domain mit einem Gateway unterstützt.
 6. Bezahlen Sie im Stapleport-Testnetz (78756) mit USDSP. EPay meldet test_paid und Status 0. Die Bestellung bleibt unbezahlt und muss manuell storniert werden. Verwenden Sie für echte Zahlungen getrennte Systeme mit bsc auf beiden Seiten. Prüfen Sie HTTPS, Abhängigkeiten und Abläufe vor dem Start. Versenden Sie erst nach bestätigter Zahlung.
+
+## Update auf 1.0.1
+
+Pausieren Sie neue Collect-Käufe. Sichern Sie beide Datenbanken. Aktualisieren Sie das Plugin, leeren Sie den Shop-Cache und installieren Sie EPay 0.1.1 mit der obigen Checkout-URL. Aktualisieren Sie auch den optionalen interaktiven Checkout. Behalten Sie Händlerdaten und Gateway-Datenbank bei. Testen Sie eine Bestellung vor der Freigabe. Ohne `checkout_check=true` im Gateway werden neue Zahlungen gesperrt. Aktualisieren Sie auch Gateways mit alten, offenen Zahlungslinks.
+
+Ändern Sie Zugangsdaten möglichst erst nach Klärung aller offenen Rechnungen. Bei unvermeidbarem Wechsel betreiben Sie das bisherige Gateway mit seinen ursprünglichen Daten weiter. Nutzen Sie ein separates Gateway mit neuer ID und neuem Schlüssel. Hinterlegen Sie die bisherigen vertrauenswürdigen Werte im Shop unter `STAPLEPORT_PREVIOUS_NETWORK`, `STAPLEPORT_PREVIOUS_ORIGIN`, `STAPLEPORT_PREVIOUS_PID` und `STAPLEPORT_PREVIOUS_KEY`. Alte Rechnungen bleiben damit zahlbar und werden weiterhin geprüft. Entfernen Sie diese Werte nach dem Abgleich. Verwenden Sie keine kompromittierten Schlüssel. Klären Sie solche Zahlungen manuell. Trennen Sie Test- und Live-Shops.
 
 ## Grenzen und Risiken
 

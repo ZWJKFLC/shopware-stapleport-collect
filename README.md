@@ -6,7 +6,7 @@ An independent MIT-licensed plugin for self-hosted Shopware 6.7.17.1 through 6.7
 
 ## Install in a disposable test store
 
-1. Use a separate store, gateway, database, treasury and merchant credentials. Disable email, fulfillment and external integrations. Even a test checkout creates an order and can reserve inventory. Install [Collect EPay 0.1.0](https://collect.stapleport.com/downloads/stapleport-collect-epay-0.1.0.zip) following its instructions. Use the [interactive checkout](https://github.com/ZWJKFLC/collect-checkout/tree/main/checkout) for EUR support.
+1. Use a separate store, gateway, database, treasury and merchant credentials. Disable email, fulfillment and external integrations. Even a test checkout creates an order and can reserve inventory. Install [Collect EPay 0.1.1](https://github.com/ZWJKFLC/collect-downloads/releases/download/2026-12-23/stapleport-collect-epay-0.1.1.zip) following its instructions. Use the [interactive checkout](https://github.com/ZWJKFLC/collect-checkout/tree/main/checkout) for EUR support.
 2. Upload the release ZIP in Extensions → My extensions or unpack it into `custom/plugins/`. For source installs, place this repository at `custom/plugins/StapleportCollect` with composer.json directly inside it. From the shop root run
 
 ```sh
@@ -26,15 +26,24 @@ STAPLEPORT_NETWORK=sp-testnet
 STAPLEPORT_KEY=
 ```
 
-4. Match EPAY_ORIGIN, EPAY_PID, EPAY_NETWORK and EPAY_KEY on the gateway. Configure the exact public endpoints below. Serve the storefront at its domain root. Allow public HTTPS GET requests over IPv4 without login, redirects, caching or browser challenges. Preserve query strings and strip untrusted forwarding headers. Keep secrets, payment links, request bodies and query strings out of logs.
+4. Match EPAY_ORIGIN, EPAY_PID, EPAY_NETWORK and EPAY_KEY on the gateway. Configure the exact public endpoints below. Serve the storefront at its domain root. Allow public HTTPS GET requests to the notification and return URLs over IPv4 without login, redirects, caching or browser challenges. Preserve query strings and strip untrusted forwarding headers. Keep secrets, payment links, request bodies and query strings out of logs.
 
 ```dotenv
+EPAY_CHECKOUT_URL=https://shop.example.org/stapleport/checkout
 EPAY_NOTIFY_URL=https://shop.example.org/stapleport/notify
 EPAY_RETURN_URL=https://shop.example.org/stapleport/return
 ```
 
+Allow anonymous HTTPS POST to the checkout URL with the original form body and `X-Collect-Checkout: 1` header. Disable caching and browser challenges. An unsigned POST returns HTTP 503. Before showing payment details and again before confirming payment, EPay checks the invoice with the store. A changed or closed order, switched method or mismatched amount blocks payment and requires manual review. Temporary errors hide the address until verification succeeds. Never pay twice.
+
 5. Under Settings → Payment methods, restrict Stapleport Collect to USD and EUR using an availability rule. Label the method clearly for the selected network and assign it only to the intended storefront sales channel. Use one gateway and storefront origin per installation. Verify both GET routes. The return shows a message and an unsigned notification must return HTTP 400.
 6. Pay a test order on Stapleport Testnet (78756, USDSP). Expect `test_paid`, status 0 and no payment notification. Shopware stays unpaid. Cancel the test order manually. For live operation deploy separately with `bsc` on both sides. Review HTTPS, dependencies, applicable requirements and order flows before accepting real funds. Trigger fulfillment only after a verified paid transaction.
+
+## Upgrade to 1.0.1
+
+Pause new Collect purchases. Back up both databases. Update the plugin, clear the store cache and upgrade the gateway to EPay 0.1.1 with the checkout URL above. Update the optional interactive checkout at the same time. Keep the original merchant settings and gateway database. Verify a test order before reopening. Without a gateway reporting `checkout_check=true` new checkouts fail closed. Older gateway installations still serving old links need this upgrade too.
+
+Keep credentials stable until all invoices are reconciled. If rotation is unavoidable, keep the previous gateway online with its original settings and database. Use a separate gateway, ID and key for new payments. For the transition, configure `STAPLEPORT_PREVIOUS_NETWORK`, `STAPLEPORT_PREVIOUS_ORIGIN`, `STAPLEPORT_PREVIOUS_PID` and `STAPLEPORT_PREVIOUS_KEY` on the store with the previous trusted values. This keeps the original invoices payable and allows verified live notifications for them. Remove the four settings once reconciled. Never reuse a compromised key. Reconcile those orders manually. Keep test and live stores separate.
 
 ## Pricing, privacy and operations
 
@@ -47,6 +56,6 @@ EPAY_RETURN_URL=https://shop.example.org/stapleport/return
 
 Run `php tests/protocol.php` from source. For integration tests only, use a disposable Shopware installation at https://shop.example.org with the plugin active and outbound flows disabled. From its root run `COLLECT_DISPOSABLE_STORE=1 php custom/plugins/StapleportCollect/tests/shopware.php`. The test uses a temporary order fixture in a rolled-back database transaction and a simulated gateway.
 
-Tested on Shopware 6.7.17.1, PHP 8.5.13 and MariaDB 10.11.14. Covered installation, route handling, gateway checks, retries, cancellation, currency and total changes, the Shopware paid transition and duplicate callbacks. A separate gateway client test sent 1 USDSP on chain 78756 in transaction `0x1c697d83957bff50e1ec809682439805909c071a4356f7b40cb6a6e2e7ac7b14`. EPay reported test_paid, status 0 and zero notification attempts. Public merchant HTTPS, full browser checkout, live funds and concurrent workers remain untested.
+Tested on Shopware 6.7.17.1, PHP 8.5.13 and MariaDB 10.11.14. Version 1.0.1 tests covered route handling, signed checkout checks, retries, method changes, deactivation, cancellation, currency and total changes, credential rotation, the Shopware paid transition and duplicate callbacks. A separate gateway client test sent 1 USDSP on chain 78756 in transaction `0x1c697d83957bff50e1ec809682439805909c071a4356f7b40cb6a6e2e7ac7b14`. EPay reported test_paid, status 0 and zero notification attempts. Public merchant HTTPS, full browser checkout, live funds and concurrent workers remain untested.
 
 Need help with setup or a test payment? Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, checkout links and customer details private.
