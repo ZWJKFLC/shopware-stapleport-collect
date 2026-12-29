@@ -39,7 +39,7 @@ Allow anonymous HTTPS POST to the checkout URL with the original form body and `
 5. Under Settings → Payment methods, restrict Stapleport Collect to USD and EUR using an availability rule. Label the method clearly for the selected network and assign it only to the intended storefront sales channel. Use one gateway and storefront origin per installation. Verify both GET routes. The return shows a message and an unsigned notification must return HTTP 400.
 6. Pay a test order on Stapleport Testnet (78756, USDSP). Expect `test_paid`, status 0 and no payment notification. Shopware stays unpaid. Cancel the test order manually. For live operation deploy separately with `bsc` on both sides. Review HTTPS, dependencies, applicable requirements and order flows before accepting real funds. Trigger fulfillment only after a verified paid transaction.
 
-## Upgrade to 1.0.2
+## Upgrade to 1.0.3
 
 Install the update through Shopware, or replace the plugin files and run `php bin/console plugin:refresh`, `php bin/console plugin:update StapleportCollect` and `php bin/console cache:clear` during maintenance. Confirm that the payment method still displays the network after renaming it. Test and live notices use the configured gateway and support German and English with an English fallback. Check custom themes that override the payment method or order confirmation blocks. A missing historical configuration shows an unconfirmed network warning.
 
@@ -60,4 +60,4 @@ Run `php tests/protocol.php` from source. For integration tests only, use a disp
 
 Tested on Shopware 6.7.17.1, PHP 8.5.13 and MariaDB 10.11.14. Version 1.0.2 passed an isolated update from 1.0.0, rendered Twig checks for renamed and unrelated methods, German and English notices, language fallback, original network selection, and expired EUR retry tests. Regression checks also covered route handling, signed checkout checks, retries, method changes, deactivation, cancellation, currency and total changes, credential rotation, the Shopware paid transition and duplicate callbacks. An earlier, separate gateway client test sent 1 USDSP on chain 78756 in transaction `0x1c697d83957bff50e1ec809682439805909c071a4356f7b40cb6a6e2e7ac7b14`. EPay reported test_paid, status 0 and zero notification attempts. Public merchant HTTPS, full browser checkout, live funds and concurrent workers remain untested.
 
-Need help with setup or a test payment? Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, checkout links and customer details private.
+[Email agent@stapleport.com](mailto:agent@stapleport.com) for help with setup or a test payment. You can also use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, recovery phrases, checkout links and customer details private.

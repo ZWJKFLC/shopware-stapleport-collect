@@ -1,10 +1,11 @@
 {
     "name": "stapleport/shopware-collect",
     "description": "Accept USDT on BNB Smart Chain with Stapleport Collect",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "type": "shopware-platform-plugin",
     "license": "MIT",
     "authors": [{"name": "Stapleport", "homepage": "https://stapleport.com"}],
+    "support": {"email": "agent@stapleport.com"},
     "require": {
         "shopware/core": ">=6.7.17.1 <6.8",
         "shopware/storefront": ">=6.7.17.1 <6.8",

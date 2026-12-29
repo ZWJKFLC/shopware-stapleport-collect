@@ -39,7 +39,7 @@ Erlauben Sie HTTPS-POST an die Checkout-URL ohne Anmeldung oder Cache. Leiten Si
 5. Beschränken Sie die Zahlungsart unter Einstellungen → Zahlungsarten auf USD und EUR. Kennzeichnen Sie das Netzwerk und ordnen Sie die Zahlungsart nur dem vorgesehenen Verkaufskanal zu. Pro Installation wird eine Shop-Domain mit einem Gateway unterstützt.
 6. Bezahlen Sie im Stapleport-Testnetz (78756) mit USDSP. EPay meldet test_paid und Status 0. Die Bestellung bleibt unbezahlt und muss manuell storniert werden. Verwenden Sie für echte Zahlungen getrennte Systeme mit bsc auf beiden Seiten. Prüfen Sie HTTPS, Abhängigkeiten und Abläufe vor dem Start. Versenden Sie erst nach bestätigter Zahlung.
 
-## Update auf 1.0.2
+## Update auf 1.0.3
 
 Spielen Sie das Update in Shopware ein oder ersetzen Sie die Plugin-Dateien im Wartungsfenster. Führen Sie danach `php bin/console plugin:refresh`, `php bin/console plugin:update StapleportCollect` und `php bin/console cache:clear` aus. Prüfen Sie den Netzwerkhinweis auch bei umbenannter Zahlungsart. Die Anzeige richtet sich nach dem Gateway und erscheint auf Deutsch oder Englisch. Prüfen Sie eigene Themes, die die Zahlungsart oder Bestellbestätigung ersetzen. Fehlt die frühere Konfiguration, erscheint ein Warnhinweis.
 
@@ -57,4 +57,4 @@ Nur ein signierter Rückruf mit erfolgreicher unabhängiger Abfrage kann die ein
 
 Getestet mit Shopware 6.7.17.1, PHP 8.5.13 und MariaDB 10.11.14 mit simuliertem Gateway sowie separat mit 1 USDSP im Testnetz. Die [Prüfanleitung](README.md#verification) beschreibt die Tests. Ein vollständiger Browserkauf, öffentliche HTTPS-Zustellung, Echtzahlungen und parallele Worker wurden nicht getestet.
 
-Fragen zur Einrichtung oder Testzahlung? Nutze `/ask` im [Discord-Support für Collect](https://discord.gg/R2mCNM9GgT). Teile keine Schlüssel, Zahlungslinks oder Kundendaten.
+Fragen zur Einrichtung oder zu einer Testzahlung? [E-Mail an agent@stapleport.com senden](mailto:agent@stapleport.com). Sie können auch `/ask` im [Discord-Support für Collect](https://discord.gg/R2mCNM9GgT) nutzen. Bitte senden Sie keine Schlüssel, Wiederherstellungsphrasen, Zahlungslinks oder Kundendaten.
